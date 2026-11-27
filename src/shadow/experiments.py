@@ -35,8 +35,8 @@ def shadow_report(model_factory=candidate, sample: float = 1.0, n: int = N, seed
     return seg, summary, gate(seg, summary), gate(seg, summary, per_segment=False)
 
 
-def sampling(prepaid_shift: float = 0.08) -> pd.DataFrame:
-    """A subtler regression (prepaid scores +0.08). Shadowing a sample of traffic is cheaper, but the prepaid
+def sampling(prepaid_shift: float = 0.11) -> pd.DataFrame:
+    """A subtler regression (prepaid scores +0.11). Shadowing a sample of traffic is cheaper, but the prepaid
     segment then has too few rows for its interval to clear the bar."""
     rows = []
     for n in (2_000, 10_000):

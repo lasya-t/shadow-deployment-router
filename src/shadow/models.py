@@ -17,33 +17,34 @@ def _base(f: dict) -> float:
 
 class Model:
     def __init__(self, name: str, latency_ms: float, jitter_ms: float, fail_rate: float = 0.0,
-                 prepaid_shift: float = 0.0, noise: float = 0.0, seed: int = 0):
+                 prepaid_shift: float = 0.0, noise: float = 0.0):
         self.name, self.latency_ms, self.jitter_ms = name, latency_ms, jitter_ms
         self.fail_rate, self.prepaid_shift, self.noise = fail_rate, prepaid_shift, noise
-        self.rng = random.Random(seed)
 
     async def predict(self, f: dict) -> float:
-        await asyncio.sleep(max(0.0, self.rng.gauss(self.latency_ms, self.jitter_ms)) / 1000)
-        if self.rng.random() < self.fail_rate:
+        # randomness keyed on the customer, so results don't depend on the order concurrent requests run in
+        r = random.Random(f"{self.name}-{f['customer_id']}")
+        await asyncio.sleep(max(0.0, r.gauss(self.latency_ms, self.jitter_ms)) / 1000)
+        if r.random() < self.fail_rate:
             raise RuntimeError(f"{self.name} failed")
-        s = _base(f) + self.rng.gauss(0, self.noise)
+        s = _base(f) + r.gauss(0, self.noise)
         if f["plan"] == "prepaid":
             s += self.prepaid_shift
         return min(max(s, 0.0), 1.0)
 
 
 def production() -> Model:
-    return Model("prod-v1", latency_ms=8, jitter_ms=2, noise=0.03, seed=1)
+    return Model("prod-v1", latency_ms=8, jitter_ms=2, noise=0.03)
 
 
 def candidate(prepaid_shift: float = 0.18, fail_rate: float = 0.05) -> Model:
     return Model("cand-v2", latency_ms=25, jitter_ms=15, fail_rate=fail_rate, prepaid_shift=prepaid_shift,
-                 noise=0.02, seed=2)
+                 noise=0.02)
 
 
 def candidate_fixed() -> Model:
     """The candidate retrained with prepaid top-up data, a timeout fix and a smaller feature lookup."""
-    return Model("cand-v3", latency_ms=18, jitter_ms=6, fail_rate=0.002, noise=0.02, seed=3)
+    return Model("cand-v3", latency_ms=18, jitter_ms=6, fail_rate=0.002, noise=0.02)
 
 
 def requests(n: int, seed: int = 0) -> list[dict]:

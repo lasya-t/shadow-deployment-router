@@ -27,7 +27,11 @@ def create_app(prod, cand, mode: str = "shadow", sample: float = 1.0, canary_sha
                max_in_flight: int = 200, seed: int = 0) -> tuple[FastAPI, ShadowLog]:
     app = FastAPI()
     log = ShadowLog()
-    rng = random.Random(seed)
+
+    def draw(f: dict) -> float:
+        """Per-request random number keyed on the customer: the same customer is always in or out of the
+        canary or the shadow sample, and runs are repeatable."""
+        return random.Random(f"{seed}-{f['customer_id']}").random()
     in_flight: set[asyncio.Task] = set()
     sem = asyncio.Semaphore(max_in_flight)
 
@@ -46,15 +50,15 @@ def create_app(prod, cand, mode: str = "shadow", sample: float = 1.0, canary_sha
 
     @app.post("/score")
     async def score(f: dict):
-        if mode == "canary" and rng.random() < canary_share:
+        if mode == "canary" and draw(f) < canary_share:
             s = await cand.predict(f)  # a canary failure reaches the user
             return {"score": s, "offer": s > THRESHOLD, "model": cand.name}
         s = await prod.predict(f)
-        if mode == "inline" and rng.random() < sample:
+        if mode == "inline" and draw(f) < sample:
             c = await cand.predict(f)
             log.rows.append({"customer_id": f["customer_id"], "plan": f["plan"], "prod": s, "cand": c,
                              "cand_ms": None, "error": None})
-        elif mode == "shadow" and rng.random() < sample:
+        elif mode == "shadow" and draw(f) < sample:
             task = asyncio.create_task(run_shadow(f, s))
             in_flight.add(task)
             task.add_done_callback(in_flight.discard)
