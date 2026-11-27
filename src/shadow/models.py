@@ -41,6 +41,11 @@ def candidate(prepaid_shift: float = 0.18, fail_rate: float = 0.05) -> Model:
                  noise=0.02, seed=2)
 
 
+def candidate_fixed() -> Model:
+    """The candidate retrained with prepaid top-up data, a timeout fix and a smaller feature lookup."""
+    return Model("cand-v3", latency_ms=18, jitter_ms=6, fail_rate=0.002, noise=0.02, seed=3)
+
+
 def requests(n: int, seed: int = 0) -> list[dict]:
     rng = random.Random(seed)
     return [{"customer_id": i, "plan": "prepaid" if rng.random() < 0.15 else "postpaid",
